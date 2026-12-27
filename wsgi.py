@@ -4,6 +4,10 @@ Usage: gunicorn wsgi:application -w 4 -b 0.0.0.0:5000
 """
 
 import os
+from dotenv import load_dotenv
+
+load_dotenv()  # Load .env before importing configuration-dependent modules.
+
 from wanderai.app import create_app
 from wanderai.ai.pipeline import init_pipeline
 

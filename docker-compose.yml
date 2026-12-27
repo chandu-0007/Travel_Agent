@@ -1,5 +1,3 @@
-version: "3.9"
-
 # ─────────────────────────────────────────────────────────────
 #  WanderAI v2.0 — Local Development Stack
 #  docker-compose up          → starts all services
@@ -9,9 +7,19 @@ version: "3.9"
 x-common-env: &common-env
   FLASK_ENV: development
   FLASK_DEBUG: "true"
-  DATABASE_URL: postgresql://wanderai:wanderai@postgres:5432/wanderai
+  DATABASE_URL: postgresql+psycopg2://wanderai:wanderai@postgres:5432/wanderai
   REDIS_URL: redis://redis:6379/0
   QDRANT_URL: http://qdrant:6333
+  AI_PROVIDER: ${AI_PROVIDER:-ollama}
+  AI_BASE_URL: ${AI_BASE_URL:-http://ollama:11434/v1}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_PRIMARY_MODEL: ${AI_PRIMARY_MODEL:-llama3.2:1b}
+  AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-}
+  AI_MAX_TOKENS: ${AI_MAX_TOKENS:-700}
+  AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-600}
+  AI_MAX_RETRIES: ${AI_MAX_RETRIES:-1}
+  RAG_ENABLED: ${RAG_ENABLED:-false}
+  AUTO_VERIFY_EMAIL: ${AUTO_VERIFY_EMAIL:-true}
   WATSONX_API_KEY: ${WATSONX_API_KEY}
   WATSONX_URL: ${WATSONX_URL}
   WATSONX_PROJECT_ID: ${WATSONX_PROJECT_ID}
@@ -39,12 +47,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ollama:
+        condition: service_started
     restart: unless-stopped
 
   # ── Celery Worker ────────────────────────────────────────
   worker:
     build: .
-    command: celery -A wanderai.extensions.celery_app worker --loglevel=info --concurrency=2
+    command: celery -A celery_worker.celery_app worker --loglevel=info --concurrency=2
+    healthcheck:
+      disable: true
     env_file: .env
     environment:
       <<: *common-env
@@ -58,7 +70,9 @@ services:
   # ── Celery Beat (scheduler) ──────────────────────────────
   beat:
     build: .
-    command: celery -A wanderai.extensions.celery_app beat --loglevel=info
+    command: celery -A celery_worker.celery_app beat --loglevel=info
+    healthcheck:
+      disable: true
     env_file: .env
     environment:
       <<: *common-env
@@ -69,7 +83,9 @@ services:
   # ── Flower (Celery monitoring) ───────────────────────────
   flower:
     build: .
-    command: celery -A wanderai.extensions.celery_app flower --port=5555
+    command: celery -A celery_worker.celery_app flower --port=5555
+    healthcheck:
+      disable: true
     ports:
       - "5555:5555"
     env_file: .env
@@ -121,6 +137,15 @@ services:
       QDRANT__SERVICE__HTTP_PORT: 6333
     restart: unless-stopped
 
+  # ── Ollama — local LLM runtime (OpenAI-compatible API) ─────
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
   # ── Nginx Reverse Proxy ───────────────────────────────────
   nginx:
     image: nginx:alpine
@@ -162,3 +187,4 @@ volumes:
   qdrant_data:
   prometheus_data:
   grafana_data:
+  ollama_data:

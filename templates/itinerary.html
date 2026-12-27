@@ -8,7 +8,7 @@
   <div class="page-header text-center mb-5">
     <span class="section-badge">AI-Powered</span>
     <h1 class="page-title mt-2"><i class="bi bi-journal-richtext me-2 text-accent"></i>Trip Itinerary Planner</h1>
-    <p class="page-sub">Fill in your trip details and IBM Granite will craft a complete day-by-day itinerary.</p>
+    <p class="page-sub">Fill in your trip details and local Ollama AI will craft a complete day-by-day itinerary.</p>
   </div>
 
   <div class="row g-4">
@@ -126,7 +126,7 @@
       <!-- Loading state -->
       <div class="result-loading text-center py-5 d-none" id="itineraryLoading">
         <div class="ai-spinner mb-3"></div>
-        <h5>IBM Granite is crafting your itinerary…</h5>
+        <h5>Local Ollama AI is crafting your itinerary…</h5>
         <p class="text-muted small" id="loadingFact"></p>
       </div>
 
@@ -190,6 +190,7 @@ function toggleInterest(btn) {
 
 async function generateItinerary(e) {
   e.preventDefault();
+  if (!WanderAPI.requireAuth()) return;
   const destination = document.getElementById('destination').value.trim();
   const days        = document.getElementById('days').value;
   const travelers   = document.getElementById('travelers').value;
@@ -214,30 +215,51 @@ async function generateItinerary(e) {
   }, 3000);
 
   try {
-    const res = await fetch('/api/itinerary', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        destination, days: parseInt(days), budget, travelers: parseInt(travelers),
-        interests: selectedInterests.join(', '), transport, accommodation,
-      }),
+    const data = await WanderAPI.post('/itinerary', {
+      destination, days: parseInt(days), budget, travelers: parseInt(travelers),
+      interests: selectedInterests, transport, accommodation,
     });
-    const data = await res.json();
     clearInterval(factInterval);
     loading.classList.add('d-none');
 
-    if (data.error) { WanderToast.error(data.error); return; }
+    let itineraryText = '';
+    let generatedAt = data.generated_at || '';
+    let tripId = data.trip_id;
+
+    if (data.itinerary && data.itinerary.raw_text) {
+      itineraryText = data.itinerary.raw_text;
+    } else if (data.task_id) {
+      // Async Celery mode (non-eager config): poll until the worker finishes.
+      const loadingEl = document.getElementById('itineraryLoading');
+      loadingEl.classList.remove('d-none');
+      let status = null;
+      for (let i = 0; i < 180; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        status = await WanderAPI.get(`/itinerary/status/${encodeURIComponent(data.task_id)}`);
+        if (status.status === 'completed' || status.status === 'failed') break;
+      }
+      loadingEl.classList.add('d-none');
+      if (!status || status.status !== 'completed') {
+        throw new Error((status && status.error) || 'Itinerary generation did not finish.');
+      }
+      tripId = status.result && status.result.trip_id;
+      const trip = await WanderAPI.get(`/trips/${encodeURIComponent(tripId)}`);
+      itineraryText = trip.itinerary ? trip.itinerary.raw_text : '';
+      generatedAt = trip.itinerary ? trip.itinerary.created_at : '';
+    }
+
+    if (!itineraryText) throw new Error('The AI did not return itinerary text.');
 
     document.getElementById('resultTitle').textContent = `${destination} — ${days}-Day Itinerary`;
     document.getElementById('resultMeta').textContent  =
-      `Generated on ${data.generated_at} • ${travelers} traveler(s) • ${budget} budget`;
-    document.getElementById('itineraryOutput').innerHTML = markdownToHtml(data.itinerary);
+      `Generated on ${generatedAt || 'just now'} • ${travelers} traveler(s) • ${budget} budget`;
+    document.getElementById('itineraryOutput').innerHTML = markdownToHtml(itineraryText);
     document.getElementById('itineraryResult').classList.remove('d-none');
     WanderToast.success('Itinerary generated successfully!');
   } catch (err) {
     clearInterval(factInterval);
     loading.classList.add('d-none');
-    WanderToast.error('Failed to generate itinerary. Please try again.');
+    WanderToast.error(err.message || 'Failed to generate itinerary. Please try again.');
   }
 }
 

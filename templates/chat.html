@@ -53,12 +53,12 @@
     <!-- Chat header bar -->
     <div class="chat-topbar d-flex align-items-center justify-content-between px-4 py-3">
       <div class="d-flex align-items-center gap-3">
-        <button class="btn btn-sm btn-ghost d-lg-none" id="sidebarToggle">
+        <button class="btn btn-sm btn-ghost d-lg-none" id="sidebarToggle" type="button" aria-label="Toggle chat sidebar">
           <i class="bi bi-list fs-5"></i>
         </button>
         <div class="ai-avatar-sm"><i class="bi bi-airplane-fill"></i></div>
         <div>
-          <div class="fw-600">WanderAI Assistant</div>
+          <h1 class="fw-600 chat-title">WanderAI Assistant</h1>
           <div class="text-muted small d-flex align-items-center gap-1">
             <span class="status-dot"></span>
             <span id="aiStatus">Ready to plan your trip</span>
@@ -66,7 +66,7 @@
         </div>
       </div>
       <div class="d-flex gap-2">
-        <span class="badge-model">IBM Granite</span>
+        <span class="badge-model">Ollama · Local AI</span>
       </div>
     </div>
 
@@ -78,7 +78,7 @@
         <div class="ai-avatar-sm"><i class="bi bi-airplane-fill"></i></div>
         <div class="message-bubble ai-bubble">
           <div class="bubble-content">
-            <p>👋 <strong>Welcome to WanderAI!</strong> I'm your personal AI travel companion, powered by IBM Granite.</p>
+            <p>👋 <strong>Welcome to WanderAI!</strong> I'm your personal AI travel companion, powered by local Ollama AI.</p>
             <p>I can help you with:</p>
             <ul>
               <li>🗺️ Personalised destination recommendations</li>

@@ -8,15 +8,12 @@ FROM python:3.11-slim AS builder
 
 WORKDIR /build
 
-# Install build dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq-dev && \
-    rm -rf /var/lib/apt/lists/*
-
 # Copy and install Python deps
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade "redis>=6.1.0,<7"
 
 # ── Stage 2: Runtime ──────────────────────────────────────────
 FROM python:3.11-slim AS runtime
@@ -24,7 +21,8 @@ FROM python:3.11-slim AS runtime
 WORKDIR /app
 
 # Runtime OS deps
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get -o Acquire::Retries=8 -o Acquire::http::Timeout=60 update && \
+    apt-get -o Acquire::Retries=8 -o Acquire::http::Timeout=60 install -y --no-install-recommends \
     libpq5 curl && \
     rm -rf /var/lib/apt/lists/*
 

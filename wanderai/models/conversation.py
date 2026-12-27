@@ -35,7 +35,12 @@ class Conversation(db.Model):
         db.String(36), db.ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
     )
     context_mode = db.Column(
-        db.Enum(ContextMode), default=ContextMode.GENERAL, nullable=False
+        db.Enum(
+            ContextMode,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        default=ContextMode.GENERAL,
+        nullable=False,
     )
     title = db.Column(
         db.String(255), nullable=True
@@ -84,7 +89,13 @@ class Message(db.Model):
         nullable=False,
         index=True,
     )
-    role = db.Column(db.Enum(MessageRole), nullable=False)
+    role = db.Column(
+        db.Enum(
+            MessageRole,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        nullable=False,
+    )
     content = db.Column(db.Text, nullable=False)
     model_used = db.Column(db.String(100), nullable=True)
     tokens_used = db.Column(db.Integer, nullable=True)

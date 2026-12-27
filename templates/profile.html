@@ -78,7 +78,7 @@
             </div>
             <div class="col-md-6">
               <label class="form-label fw-500">Email</label>
-              <input type="email" class="form-control" id="pfEmail" placeholder="you@example.com" />
+              <input type="email" class="form-control" id="pfEmail" placeholder="you@example.com" readonly />
             </div>
             <div class="col-md-6">
               <label class="form-label fw-500">Home Country</label>
@@ -210,41 +210,48 @@ function togglePfInterest(btn) {
 }
 
 function saveDiet() {
-  // handled in saveProfile via form serialize
+  // handled when the profile is saved
 }
 
 async function saveProfile(e) {
   e.preventDefault();
+  if (!WanderAPI.requireAuth()) return;
 
   const diets = [...document.querySelectorAll('input[name="diet"]:checked')].map(i => i.value);
-  const profile = {
-    name:          document.getElementById('pfName').value.trim(),
-    email:         document.getElementById('pfEmail').value.trim(),
-    country:       document.getElementById('pfCountry').value.trim(),
-    passport:      document.getElementById('pfPassport').value.trim(),
-    budget:        document.getElementById('pfBudget').value,
-    duration:      document.getElementById('pfDuration').value,
-    transport:     document.getElementById('pfTransport').value,
-    accommodation: document.getElementById('pfAccommodation').value,
-    interests:     pfInterests,
-    dreams:        document.getElementById('pfDreams').value.trim(),
-    dietary:       diets,
-    notes:         document.getElementById('pfNotes').value.trim(),
+  const name = document.getElementById('pfName').value.trim();
+  const dreams = document.getElementById('pfDreams').value.trim();
+  const preferences = {
+    budget_tier: document.getElementById('pfBudget').value || null,
+    home_country: document.getElementById('pfCountry').value.trim() || null,
+    passport_country: document.getElementById('pfPassport').value.trim() || null,
+    preferred_transport: document.getElementById('pfTransport').value || null,
+    preferred_accommodation: document.getElementById('pfAccommodation').value || null,
+    trip_styles: pfInterests,
+    dream_destinations: dreams ? dreams.split(',').map(s => s.trim()).filter(Boolean) : [],
+    dietary: diets,
+    notes: document.getElementById('pfNotes').value.trim() || null,
   };
 
   try {
-    const res = await fetch('/api/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(profile),
+    await WanderAPI.put('/profile', { username: name || null });
+    const saved = await WanderAPI.put('/profile/preferences', preferences);
+    WanderToast.success('Profile saved successfully!');
+    updateProfileDisplay({ name: name, email: document.getElementById('pfEmail').value });
+    loadProfileIntoForm({
+      name: name,
+      email: document.getElementById('pfEmail').value,
+      country: preferences.home_country || '',
+      passport: preferences.passport_country || '',
+      budget: preferences.budget_tier || '',
+      transport: preferences.preferred_transport || '',
+      accommodation: preferences.preferred_accommodation || '',
+      interests: saved.trip_styles || [],
+      dreams: (saved.dream_destinations || []).join(', '),
+      dietary: saved.dietary || [],
+      notes: saved.notes || '',
     });
-    if (res.ok) {
-      WanderToast.success('Profile saved successfully!');
-      updateProfileDisplay(profile);
-      localStorage.setItem('wanderai_profile', JSON.stringify(profile));
-    }
   } catch (err) {
-    WanderToast.error('Failed to save profile.');
+    WanderToast.error(err.message || 'Failed to save profile.');
   }
 }
 
@@ -257,25 +264,37 @@ function clearProfile() {
   document.getElementById('profileForm').reset();
   pfInterests = [];
   document.querySelectorAll('.interest-chip').forEach(c => c.classList.remove('active'));
-  localStorage.removeItem('wanderai_profile');
   WanderToast.info('Profile cleared.');
 }
 
-// Load saved profile on page load
+// Load the saved profile and trip stats from the v2 API
 (async () => {
-  // Try server session first
+  if (!WanderAPI.requireAuth()) return;
   try {
-    const res  = await fetch('/api/profile');
-    const data = await res.json();
-    if (data.profile && data.profile.name) {
-      loadProfileIntoForm(data.profile);
-      return;
-    }
-  } catch {}
-
-  // Fall back to localStorage
-  const saved = localStorage.getItem('wanderai_profile');
-  if (saved) loadProfileIntoForm(JSON.parse(saved));
+    const user = await WanderAPI.get('/profile');
+    const prefs = user.preferences || {};
+    loadProfileIntoForm({
+      name: user.username || '',
+      email: user.email || '',
+      country: prefs.home_country || '',
+      passport: prefs.passport_country || '',
+      budget: prefs.budget_tier || '',
+      transport: prefs.preferred_transport || '',
+      accommodation: prefs.preferred_accommodation || '',
+      interests: prefs.trip_styles || [],
+      dreams: (prefs.dream_destinations || []).join(', '),
+      dietary: prefs.dietary || [],
+      notes: prefs.notes || '',
+    });
+    const trips = await WanderAPI.get('/trips');
+    document.getElementById('statTrips').textContent = trips.length;
+    document.getElementById('statCountries').textContent =
+      new Set(trips.map(t => (t.destination || '').trim().toLowerCase()).filter(Boolean)).size;
+    document.getElementById('statDays').textContent =
+      trips.reduce((sum, t) => sum + (Number(t.days) || 0), 0);
+  } catch (err) {
+    WanderToast.error(err.message || 'Could not load profile.');
+  }
 })();
 
 function loadProfileIntoForm(p) {

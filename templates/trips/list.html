@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}My Trips — WanderAI{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="page-header text-center mb-5">
+    <span class="section-badge">Your Journeys</span>
+    <h1 class="page-title mt-2"><i class="bi bi-luggage me-2 text-accent"></i>My Trips</h1>
+    <p class="page-sub">Every itinerary you generate is saved here.</p>
+  </div>
+  <div id="tripsAlert" class="alert alert-danger d-none" role="alert"></div>
+  <div id="tripsLoading" class="text-center py-5">
+    <div class="ai-spinner mb-2"></div>
+    <p class="text-muted">Loading your trips…</p>
+  </div>
+  <div id="tripsList" class="row g-4"></div>
+  <div id="tripsEmpty" class="empty-state text-center py-5 d-none">
+    <div class="empty-icon"><i class="bi bi-map"></i></div>
+    <h3>No trips yet</h3>
+    <p class="text-muted">Generate an itinerary and it will appear here.</p>
+    <a href="/itinerary" class="btn btn-primary rounded-pill mt-2"><i class="bi bi-journal-plus me-1"></i>Build Itinerary</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (async function () {
+    if (!WanderAPI.requireAuth()) return;
+    const loading = document.getElementById('tripsLoading');
+    const empty = document.getElementById('tripsEmpty');
+    const list = document.getElementById('tripsList');
+    const alertBox = document.getElementById('tripsAlert');
+    try {
+      const trips = await WanderAPI.get('/trips');
+      loading.classList.add('d-none');
+      if (!trips || trips.length === 0) {
+        empty.classList.remove('d-none');
+        return;
+      }
+      trips.forEach((trip) => {
+        const col = document.createElement('div');
+        col.className = 'col-md-6 col-lg-4';
+        const card = document.createElement('div');
+        card.className = 'feature-card h-100';
+        const title = document.createElement('h3');
+        title.className = 'feature-title';
+        title.textContent = trip.title || trip.destination;
+        const meta = document.createElement('p');
+        meta.className = 'feature-desc';
+        meta.textContent = `${trip.destination} • ${trip.days} days • ${trip.travelers} traveler(s) • ${trip.budget_tier || 'any budget'}`;
+        const link = document.createElement('a');
+        link.className = 'feature-link';
+        link.href = '/dashboard';
+        link.textContent = 'Open dashboard';
+        card.appendChild(title);
+        card.appendChild(meta);
+        card.appendChild(link);
+        col.appendChild(card);
+        list.appendChild(col);
+      });
+    } catch (error) {
+      loading.classList.add('d-none');
+      alertBox.textContent = error.message || 'Could not load trips.';
+      alertBox.classList.remove('d-none');
+    }
+  })();
+</script>
+{% endblock %}

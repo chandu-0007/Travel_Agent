@@ -40,13 +40,26 @@ class Trip(db.Model):
     end_date = db.Column(db.Date, nullable=True)
     days = db.Column(db.Integer, nullable=False, default=7)
     travelers = db.Column(db.Integer, nullable=False, default=1)
-    budget_tier = db.Column(db.Enum(BudgetTier), nullable=True)
+    budget_tier = db.Column(
+        db.Enum(
+            BudgetTier,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        nullable=True,
+    )
     total_budget = db.Column(db.Numeric(10, 2), nullable=True)
     currency = db.Column(db.String(3), default="USD", nullable=False)
     interests = db.Column(db.JSON, default=list)
     transport_preference = db.Column(db.String(100), nullable=True)
     accommodation_preference = db.Column(db.String(100), nullable=True)
-    status = db.Column(db.Enum(TripStatus), default=TripStatus.DRAFT, nullable=False)
+    status = db.Column(
+        db.Enum(
+            TripStatus,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        default=TripStatus.DRAFT,
+        nullable=False,
+    )
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )

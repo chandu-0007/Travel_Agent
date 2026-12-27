@@ -7,6 +7,7 @@ from .budget import Budget
 from .preference import UserPreference
 from .feedback import Feedback, AuditLog
 from .recommendation import Recommendation
+from .copilot import CopilotChecklist
 
 __all__ = [
     "User",
@@ -26,4 +27,5 @@ __all__ = [
     "Feedback",
     "AuditLog",
     "Recommendation",
+    "CopilotChecklist",
 ]

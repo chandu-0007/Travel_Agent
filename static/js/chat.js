@@ -8,6 +8,7 @@
 let chatHistory = [];        // { role: 'user'|'assistant', content: string }[]
 let isSending   = false;
 let contextMode = 'general'; // 'general' | 'itinerary' | 'budget'
+let conversationId = sessionStorage.getItem('wanderai_conversation_id') || null;
 
 const contextLabels = {
   general:   'Mode: General Travel Chat',
@@ -34,6 +35,7 @@ const contextLblEl  = () => document.getElementById('contextLabel');
 document.addEventListener('DOMContentLoaded', () => {
   const input = inputEl();
   if (!input) return;
+  if (!WanderAPI.requireAuth()) return;
 
   input.addEventListener('keydown', handleKeydown);
   input.addEventListener('input', () => {
@@ -53,6 +55,15 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {}
   }
 });
+
+/* ─── Ensure a v2 conversation exists ─── */
+async function ensureConversation() {
+  if (conversationId) return conversationId;
+  const data = await WanderAPI.post('/conversations', { context_mode: contextMode });
+  conversationId = data.id;
+  sessionStorage.setItem('wanderai_conversation_id', conversationId);
+  return conversationId;
+}
 
 /* ─── Auto-resize textarea ─── */
 function adjustTextarea(el) {
@@ -126,26 +137,16 @@ async function sendMessage() {
   setLoading(true);
 
   try {
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: messageText,
-        history: chatHistory.slice(0, -1), // send history without current message (backend appends it)
-      }),
+    const convId = await ensureConversation();
+    const data = await WanderAPI.post(`/conversations/${convId}/messages`, {
+      message: messageText,
+      context: {},
     });
-
-    const data = await res.json();
     setLoading(false);
-
-    if (data.error) {
-      appendMessage('ai', `⚠️ Error: ${data.error}`, data.timestamp || now());
-    } else {
-      const reply = data.reply || '⚠️ No response received.';
-      appendMessage('ai', reply, data.timestamp || now());
-      chatHistory.push({ role: 'assistant', content: reply });
-      persistHistory();
-    }
+    const reply = (data && data.message && data.message.content) || '⚠️ No response received.';
+    appendMessage('ai', reply, now());
+    chatHistory.push({ role: 'assistant', content: reply });
+    persistHistory();
 
     // If itinerary/budget, show dashboard CTA
     if (chatHistory.length === 4 && contextMode !== 'general') {
@@ -153,7 +154,7 @@ async function sendMessage() {
     }
   } catch (err) {
     setLoading(false);
-    appendMessage('ai', '⚠️ Connection error. Please check your network and try again.');
+    appendMessage('ai', `⚠️ ${err.message || 'Connection error. Please try again.'}`);
   }
 
   isSending = false;
@@ -216,6 +217,8 @@ function setLoading(on) {
 /* ─── Clear chat ─── */
 function clearChat() {
   chatHistory = [];
+  conversationId = null;
+  sessionStorage.removeItem('wanderai_conversation_id');
   sessionStorage.removeItem('wanderai_chat_history');
   const container = messagesEl();
   if (!container) return;

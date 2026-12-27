@@ -7,17 +7,17 @@
 <section class="hero-section">
   <div class="hero-overlay"></div>
   <div class="container hero-content text-center">
-    <div class="hero-badge animate-fadein">✈️ Powered by IBM Granite AI</div>
+    <div class="hero-badge animate-fadein">✈️ Powered by local Ollama AI</div>
     <h1 class="hero-title animate-fadein-delay1">
       Plan Your <span class="text-gradient">Dream Trip</span><br/>with AI Intelligence
     </h1>
     <p class="hero-subtitle animate-fadein-delay2">
       WanderAI crafts personalised itineraries, budget plans, and destination recommendations
-      using IBM watsonx.ai — your intelligent travel companion, available 24/7.
+      using local Ollama AI — your intelligent travel companion, available 24/7.
     </p>
     <div class="hero-actions animate-fadein-delay3 d-flex flex-wrap gap-3 justify-content-center">
-      <a href="/chat" class="btn btn-primary btn-lg btn-glow rounded-pill px-5">
-        <i class="bi bi-chat-dots-fill me-2"></i>Start Planning with AI
+      <a href="/copilot" class="btn btn-primary btn-lg btn-glow rounded-pill px-5">
+        <i class="bi bi-stars me-2"></i>Open Travel Copilot
       </a>
       <a href="/itinerary" class="btn btn-outline-light btn-lg rounded-pill px-5">
         <i class="bi bi-journal-plus me-2"></i>Build Itinerary
@@ -59,7 +59,7 @@
     </div>
     <div class="row g-4">
       {% set features = [
-        ("bi-chat-dots-fill", "accent", "AI Travel Chat", "Ask anything — destination advice, visa info, safety tips, local customs — your Granite-powered companion knows it all.", "/chat", "Chat Now"),
+        ("bi-chat-dots-fill", "accent", "AI Travel Chat", "Ask anything — destination advice, visa info, safety tips, local customs — your local AI companion knows it all.", "/chat", "Chat Now"),
         ("bi-journal-richtext", "purple", "Itinerary Planner", "Generate detailed day-by-day itineraries with activities, restaurants, transport, and estimated costs.", "/itinerary", "Plan Trip"),
         ("bi-wallet2", "green", "Budget Planner", "Set your total budget and get a smart breakdown with money-saving strategies tailored to your destination.", "/budget", "Plan Budget"),
         ("bi-grid-1x2", "orange", "Travel Dashboard", "View your complete trip summary — itinerary, budget, accommodation, weather, and checklist in one place.", "/dashboard", "View Dashboard"),
@@ -103,7 +103,7 @@
             <div class="step-number">02</div>
             <div class="step-body">
               <h4>AI Crafts Your Perfect Plan</h4>
-              <p>IBM Granite generates a personalised itinerary with day-by-day activities, accommodation options, budget breakdown, and packing list.</p>
+              <p>Local Ollama AI generates a personalised itinerary with day-by-day activities, accommodation options, budget breakdown, and packing list.</p>
             </div>
           </div>
           <div class="step-item">
@@ -182,27 +182,26 @@
   </div>
 </section>
 
-<!-- ══════════════  IBM WATSONX BADGE  ══════════════ -->
+<!-- ══════════════  LOCAL AI BADGE  ══════════════ -->
 <section class="section-pad">
   <div class="container">
     <div class="ibm-badge-section">
       <div class="row align-items-center g-4">
         <div class="col-md-2 text-center">
           <div class="ibm-logo-circle">
-            <span>IBM</span>
+            <span>AI</span>
           </div>
         </div>
         <div class="col-md-7">
-          <h3 class="ibm-badge-title">Powered by IBM watsonx.ai &amp; IBM Granite</h3>
+          <h3 class="ibm-badge-title">Powered locally by Ollama</h3>
           <p class="ibm-badge-desc">
-            WanderAI uses IBM Granite foundation models running on IBM watsonx.ai — enterprise-grade AI
-            that is transparent, trustworthy, and built for responsible deployment. Your travel data
-            stays private and your plans are generated with cutting-edge language intelligence.
+            WanderAI runs a local Llama model through Ollama inside Docker — no cloud AI key is required.
+            Your prompts stay on your own machine while Ollama generates your travel plans.
           </p>
         </div>
         <div class="col-md-3 text-center">
-          <a href="/chat" class="btn btn-primary btn-lg rounded-pill px-4">
-            <i class="bi bi-lightning-fill me-2"></i>Start for Free
+          <a href="/copilot" class="btn btn-primary btn-lg rounded-pill px-4">
+            <i class="bi bi-lightning-fill me-2"></i>Open Copilot
           </a>
         </div>
       </div>

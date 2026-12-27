@@ -12,3 +12,8 @@ venv/
 .env
 *.db
 instance/
+frontend/node_modules/
+frontend/.npm-cache/
+frontend/.tmp-build/
+frontend/dist/
+*.log

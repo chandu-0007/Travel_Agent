@@ -40,12 +40,13 @@ class AuthService:
             return {"success": False, "error": "Email already registered"}
 
         try:
-            verify_token = generate_token(32)
+            auto_verify = bool(current_app.config.get("AUTO_VERIFY_EMAIL", False))
+            verify_token = None if auto_verify else generate_token(32)
             user = self._users.create(
                 email=email,
                 username=username,
                 password_hash=hash_password(password),
-                email_verified=False,
+                email_verified=auto_verify,
                 role=UserRole.USER,
                 provider=AuthProvider.LOCAL,
                 email_verify_token=verify_token,
@@ -56,13 +57,14 @@ class AuthService:
 
             logger.info("user_registered", user_id=user.id, email=email)
 
-            # Queue verification email (non-blocking)
-            try:
-                from wanderai.tasks.email_tasks import send_verification_email
+            # Queue verification email only when verification is required.
+            if not auto_verify:
+                try:
+                    from wanderai.tasks.email_tasks import send_verification_email
 
-                send_verification_email.delay(user.id)
-            except Exception:
-                pass  # Don't fail registration if email task is unavailable
+                    send_verification_email.delay(user.id)
+                except Exception:
+                    pass  # Don't fail registration if email task is unavailable
 
             return {"success": True, "user": user}
         except Exception as exc:

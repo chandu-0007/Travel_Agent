@@ -7,7 +7,7 @@
   <div class="page-header text-center mb-5">
     <span class="section-badge">Smart Budgeting</span>
     <h1 class="page-title mt-2"><i class="bi bi-wallet2 me-2 text-green"></i>Trip Budget Planner</h1>
-    <p class="page-sub">Enter your trip details and budget — IBM Granite will optimise every dollar.</p>
+    <p class="page-sub">Enter your trip details and budget — local Ollama AI will optimise every dollar.</p>
   </div>
 
   <div class="row g-4">
@@ -113,7 +113,7 @@
       <div class="result-loading text-center py-5 d-none" id="budgetLoading">
         <div class="ai-spinner mb-3"></div>
         <h5>Optimising your budget…</h5>
-        <p class="text-muted small">IBM Granite is calculating the best allocation for your trip.</p>
+        <p class="text-muted small">Local Ollama AI is calculating the best allocation for your trip.</p>
       </div>
 
       <div class="result-card d-none" id="budgetResult">
@@ -166,6 +166,7 @@ function selectBudgetStyle(btn) {
 
 async function generateBudget(e) {
   e.preventDefault();
+  if (!WanderAPI.requireAuth()) return;
   const destination  = document.getElementById('budDestination').value.trim();
   const days         = parseInt(document.getElementById('budDays').value);
   const travelers    = parseInt(document.getElementById('budTravelers').value);
@@ -178,15 +179,10 @@ async function generateBudget(e) {
   document.getElementById('budgetLoading').classList.remove('d-none');
 
   try {
-    const res = await fetch('/api/budget', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ destination, days, travelers, budget_total, travel_style: budgetStyle }),
+    const data = await WanderAPI.post('/budget', {
+      destination, days, travelers, budget_total, travel_style: budgetStyle,
     });
-    const data = await res.json();
     document.getElementById('budgetLoading').classList.add('d-none');
-
-    if (data.error) { WanderToast.error(data.error); return; }
 
     document.getElementById('budResultTitle').textContent =
       `${destination} — ${days}-Day Budget Plan`;
@@ -197,7 +193,7 @@ async function generateBudget(e) {
     WanderToast.success('Budget plan ready!');
   } catch (err) {
     document.getElementById('budgetLoading').classList.add('d-none');
-    WanderToast.error('Failed to generate budget plan. Please try again.');
+    WanderToast.error(err.message || 'Failed to generate budget plan. Please try again.');
   }
 }
 

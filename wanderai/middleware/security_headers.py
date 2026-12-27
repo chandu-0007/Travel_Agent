@@ -34,6 +34,6 @@ def init_security_headers(app):
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         # Permissions policy
         response.headers["Permissions-Policy"] = (
-            "geolocation=(), camera=(), microphone=()"
+            "geolocation=(self), microphone=(self), camera=()"
         )
         return response

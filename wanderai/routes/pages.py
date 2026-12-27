@@ -4,7 +4,7 @@ HTML page routes — serve Jinja2 templates.
 Migrated from the original app.py page routes, now as a Blueprint.
 """
 
-from flask import Blueprint, render_template
+from flask import Blueprint, current_app, render_template
 
 pages_bp = Blueprint("pages", __name__)
 
@@ -52,3 +52,9 @@ def register():
 @pages_bp.get("/trips")
 def trips():
     return render_template("trips/list.html")
+
+
+@pages_bp.get("/copilot")
+def copilot():
+    """Serve the built React Travel Copilot single-page app."""
+    return current_app.send_static_file("copilot/index.html")

@@ -7,6 +7,8 @@ Supports IBM watsonx.ai as primary, any LiteLLM provider as fallback.
 import time
 from typing import Optional
 
+import requests
+
 from wanderai.observability.logger import get_logger
 from wanderai.utils.cache_keys import llm_response as llm_cache_key
 
@@ -56,6 +58,56 @@ def _get_watsonx_messages_completion(
     return response.strip() if isinstance(response, str) else str(response)
 
 
+def _get_openai_compatible_messages_completion(
+    messages: list[dict],
+    model_id: str,
+    base_url: str,
+    api_key: str = "",
+    **params,
+) -> tuple[str, int | None]:
+    """
+    Call any OpenAI-compatible /chat/completions endpoint.
+
+    Works with a local Ollama server (base URL http://host:11434/v1), OpenAI,
+    OpenRouter, Groq, Together, Gemini's OpenAI-compatible endpoint, etc.
+    """
+    if not base_url:
+        raise ValueError(
+            "AI_BASE_URL is required for the OpenAI-compatible AI provider"
+        )
+    endpoint = f"{base_url.rstrip('/')}/chat/completions"
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    payload = {
+        "model": model_id,
+        "messages": messages,
+        "temperature": params.get("temperature", 0.7),
+        "max_tokens": params.get("max_tokens", 1500),
+        "stream": False,
+    }
+    response = requests.post(
+        endpoint,
+        headers=headers,
+        json=payload,
+        timeout=params.get("timeout", 60),
+    )
+    if response.status_code >= 400:
+        raise RuntimeError(
+            f"AI provider returned HTTP {response.status_code}: "
+            f"{response.text[:500]}"
+        )
+    try:
+        data = response.json()
+        text = data["choices"][0]["message"]["content"] or ""
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(
+            f"Unexpected AI provider response: {response.text[:300]}"
+        ) from exc
+    tokens = (data.get("usage") or {}).get("total_tokens")
+    return text.strip(), tokens
+
+
 class AIClient:
     """
     Model-agnostic AI client. Uses IBM watsonx.ai SDK directly.
@@ -71,11 +123,32 @@ class AIClient:
         self.temperature = config.get("AI_TEMPERATURE", 0.7)
         self.max_retries = config.get("AI_MAX_RETRIES", 3)
         self.timeout = config.get("AI_TIMEOUT_SECONDS", 60)
+        self.provider = str(config.get("AI_PROVIDER") or "watsonx").lower()
+        self.base_url = config.get("AI_BASE_URL") or ""
+        self.api_key = config.get("AI_API_KEY") or ""
         self._cache = None
 
     def set_cache(self, cache):
         """Inject a Flask-Cache instance for response caching."""
         self._cache = cache
+
+    def _call_provider(
+        self, messages: list[dict], model: str, **params
+    ) -> tuple[str, int | None]:
+        """Dispatch to the configured provider and return (text, tokens)."""
+        if self.provider == "watsonx":
+            return (
+                _get_watsonx_messages_completion(messages, model, **params),
+                None,
+            )
+        return _get_openai_compatible_messages_completion(
+            messages,
+            model,
+            self.base_url,
+            self.api_key,
+            timeout=self.timeout,
+            **params,
+        )
 
     def complete(
         self,
@@ -124,13 +197,12 @@ class AIClient:
         start = time.monotonic()
         text = ""
         used_model = target_model
+        used_tokens = None
         error_msg = None
 
         for attempt in range(1, self.max_retries + 1):
             try:
-                text = _get_watsonx_messages_completion(
-                    messages, target_model, **params
-                )
+                text, used_tokens = self._call_provider(messages, target_model, **params)
                 break
             except Exception as exc:
                 error_msg = str(exc)
@@ -148,7 +220,7 @@ class AIClient:
                                 "llm_fallback_attempt",
                                 fallback_model=self.fallback_model,
                             )
-                            text = _get_watsonx_messages_completion(
+                            text, used_tokens = self._call_provider(
                                 messages, self.fallback_model, **params
                             )
                             used_model = self.fallback_model
@@ -165,7 +237,7 @@ class AIClient:
         result = {
             "text": text,
             "model": used_model,
-            "tokens_used": None,
+            "tokens_used": used_tokens,
             "latency_ms": latency_ms,
             "cached": False,
             "is_error": is_error,

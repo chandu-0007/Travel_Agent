@@ -31,9 +31,21 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=True)  # null for OAuth users
     email_verified = db.Column(db.Boolean, default=False, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
-    role = db.Column(db.Enum(UserRole), default=UserRole.USER, nullable=False)
+    role = db.Column(
+        db.Enum(
+            UserRole,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        default=UserRole.USER,
+        nullable=False,
+    )
     provider = db.Column(
-        db.Enum(AuthProvider), default=AuthProvider.LOCAL, nullable=False
+        db.Enum(
+            AuthProvider,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        default=AuthProvider.LOCAL,
+        nullable=False,
     )
     provider_id = db.Column(db.String(255), nullable=True)  # OAuth provider user ID
     avatar_url = db.Column(db.String(500), nullable=True)

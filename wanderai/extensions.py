@@ -85,3 +85,11 @@ def init_celery(app) -> None:
     celery_app.conf.result_backend = app.config.get(
         "CELERY_RESULT_BACKEND", celery_app.conf.result_backend
     )
+    # Propagate the Flask app's execution settings to Celery. These were
+    # previously only set on the Flask config and therefore had no effect.
+    celery_app.conf.task_always_eager = bool(
+        app.config.get("CELERY_TASK_ALWAYS_EAGER", False)
+    )
+    celery_app.conf.task_eager_propagates = bool(
+        app.config.get("CELERY_TASK_EAGER_PROPAGATES", False)
+    )

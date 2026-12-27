@@ -114,6 +114,7 @@ def _register_blueprints(app: Flask) -> None:
     from wanderai.routes.recommendations import recommendations_bp
     from wanderai.routes.profile import profile_bp
     from wanderai.routes.weather import weather_bp
+    from wanderai.routes.copilot import copilot_bp
 
     # HTML page routes (no version prefix)
     app.register_blueprint(pages_bp)
@@ -131,6 +132,7 @@ def _register_blueprints(app: Flask) -> None:
     )
     app.register_blueprint(profile_bp, url_prefix=f"{api_prefix}/profile")
     app.register_blueprint(weather_bp, url_prefix=f"{api_prefix}/weather")
+    app.register_blueprint(copilot_bp, url_prefix=f"{api_prefix}/copilot")
 
 
 def _register_error_handlers(app: Flask) -> None:

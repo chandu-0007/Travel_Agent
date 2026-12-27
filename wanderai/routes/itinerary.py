@@ -3,9 +3,10 @@ wanderai/routes/itinerary.py
 Itinerary generation — supports both sync and async (Celery) modes.
 """
 
-from flask import Blueprint, request
+from flask import Blueprint, current_app, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from wanderai.extensions import db, limiter
+from wanderai.models.trip import BudgetTier
 from wanderai.repositories.trip_repository import TripRepository, ItineraryRepository
 from wanderai.utils.response import success, created, error
 from wanderai.utils.validators import detect_prompt_injection
@@ -44,17 +45,31 @@ def generate_itinerary():
     except (TypeError, ValueError):
         return error("'days' and 'travelers' must be integers", 400)
 
+    interests = data.get("interests", [])
+    if isinstance(interests, str):
+        interests = [item.strip() for item in interests.split(",") if item.strip()]
+    try:
+        budget_tier = BudgetTier(data.get("budget", "mid-range"))
+    except ValueError:
+        budget_tier = BudgetTier.MID_RANGE
+
     trip = _trip_repo.create(
         user_id=user_id,
         destination=destination,
         days=days,
-        budget_tier=data.get("budget", "mid-range"),
+        budget_tier=budget_tier,
         travelers=travelers,
-        interests=data.get("interests", []),
+        interests=interests,
         transport_preference=data.get("transport", "flexible"),
         accommodation_preference=data.get("accommodation", "hotel"),
     )
     db.session.commit()
+
+    # The development/testing configs run Celery in eager mode. In that case
+    # generate synchronously and return the finished itinerary instead of a
+    # task id that could never be polled.
+    if current_app.config.get("CELERY_TASK_ALWAYS_EAGER"):
+        return _generate_sync(trip, data)
 
     # Try async Celery task
     try:

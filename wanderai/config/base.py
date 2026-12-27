@@ -59,9 +59,31 @@ class BaseConfig:
     AI_FALLBACK_MODEL: str = os.getenv("AI_FALLBACK_MODEL", "")
     AI_MAX_TOKENS: int = int(os.getenv("AI_MAX_TOKENS", "1500"))
     AI_TEMPERATURE: float = float(os.getenv("AI_TEMPERATURE", "0.7"))
-    AI_MAX_RETRIES: int = 3
-    AI_TIMEOUT_SECONDS: int = 60
+    AI_MAX_RETRIES: int = int(os.getenv("AI_MAX_RETRIES", "3"))
+    AI_TIMEOUT_SECONDS: int = int(os.getenv("AI_TIMEOUT_SECONDS", "60"))
     AI_CACHE_TTL: int = 3600  # 1 hour LLM response cache
+    # Pluggable AI provider. "watsonx" keeps the original IBM path;
+    # any other value uses an OpenAI-compatible /chat/completions endpoint
+    # (Ollama, OpenAI, OpenRouter, Groq, Gemini's OpenAI-compatible API, ...).
+    AI_PROVIDER: str = os.getenv("AI_PROVIDER", "watsonx").lower()
+    AI_BASE_URL: str = os.getenv("AI_BASE_URL", "")
+    AI_API_KEY: str = os.getenv("AI_API_KEY", "")
+
+    # RAG is optional. Disable it to skip loading the embedding model.
+    RAG_ENABLED: bool = os.getenv("RAG_ENABLED", "true").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+    # Local-development convenience: skip the email verification loop.
+    AUTO_VERIFY_EMAIL: bool = os.getenv("AUTO_VERIFY_EMAIL", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
     # ── Qdrant ───────────────────────────────────────────────
     QDRANT_URL: str = os.getenv("QDRANT_URL", "http://localhost:6333")

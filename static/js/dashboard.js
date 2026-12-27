@@ -5,6 +5,7 @@
 
 /* ─── Boot ─── */
 document.addEventListener('DOMContentLoaded', async () => {
+  if (!WanderAPI.requireAuth()) return;
   // tripData is injected by Jinja2 in dashboard.html
   const data = (typeof tripData !== 'undefined' && Object.keys(tripData).length > 0)
     ? tripData
@@ -17,13 +18,34 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadChecklist();
 });
 
-/* ─── Fetch trip data from server session ─── */
+/* ─── Fetch the latest trip from the v2 API ─── */
 async function fetchTripData() {
   try {
-    const res  = await fetch('/api/trip-stats');
-    const json = await res.json();
-    return json.trip_data || {};
-  } catch {
+    const trips = await WanderAPI.get('/trips');
+    if (!Array.isArray(trips) || trips.length === 0) return {};
+
+    let chosen = null;
+    for (const summary of trips.slice(0, 8)) {
+      const trip = await WanderAPI.get(`/trips/${encodeURIComponent(summary.id)}`);
+      if (!chosen) chosen = trip;
+      if (trip.itinerary) {
+        chosen = trip;
+        break;
+      }
+    }
+    if (!chosen) return {};
+    return {
+      destination: chosen.destination,
+      days: chosen.days,
+      travelers: chosen.travelers,
+      budget: chosen.budget_tier,
+      transport: chosen.transport_preference,
+      accommodation: chosen.accommodation_preference,
+      itinerary_text: chosen.itinerary ? chosen.itinerary.raw_text : '',
+      generated_at: chosen.itinerary ? chosen.itinerary.created_at : '',
+    };
+  } catch (error) {
+    WanderToast.error(error.message || 'Could not load your trips.');
     return {};
   }
 }
@@ -62,6 +84,7 @@ function showDashboard(data) {
 
 /* ─── Weather fetch ─── */
 async function fetchWeather() {
+  if (!WanderAPI.requireAuth()) return;
   const dest = document.getElementById('kpiDestination')?.textContent;
   if (!dest || dest === '—') {
     WanderToast.error('No destination found. Please generate a trip first.');
@@ -79,21 +102,17 @@ async function fetchWeather() {
 
   try {
     const month = new Date().toLocaleString('en', { month: 'long' });
-    const res   = await fetch('/api/weather-advice', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ destination: dest, month }),
-    });
-    const data = await res.json();
-    if (widget && data.weather_advice) {
+    const data = await WanderAPI.post('/weather', { destination: dest, month });
+    if (!data || !data.weather_advice) throw new Error('No weather advice returned.');
+    if (widget) {
       widget.innerHTML = `
         <div class="markdown-render" style="font-size:.88rem;max-height:220px;overflow-y:auto;">
           ${markdownToHtml(data.weather_advice)}
         </div>`;
     }
-  } catch {
+  } catch (error) {
     if (widget) widget.innerHTML = '<p class="text-muted small text-center">Failed to load weather data.</p>';
-    WanderToast.error('Could not fetch weather advice.');
+    WanderToast.error(error.message || 'Could not fetch weather advice.');
   }
 }
 

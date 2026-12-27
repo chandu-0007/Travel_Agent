@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Log in — WanderAI{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 540px;">
+  <div class="form-panel">
+    <div class="text-center mb-4">
+      <div class="brand-icon mx-auto mb-3"><i class="bi bi-airplane-fill"></i></div>
+      <h1 class="page-title">Welcome back</h1>
+      <p class="text-muted mb-0">Log in to plan your next trip with WanderAI.</p>
+    </div>
+
+    <div id="loginSuccess" class="alert alert-success d-none" role="alert"></div>
+    <div id="loginAlert" class="alert alert-danger d-none" role="alert"></div>
+
+    <form id="loginForm">
+      <div class="mb-3">
+        <label class="form-label fw-500" for="loginEmail">Email</label>
+        <input type="email" class="form-control" id="loginEmail" required autocomplete="email" placeholder="you@example.com" />
+      </div>
+      <div class="mb-4">
+        <label class="form-label fw-500" for="loginPassword">Password</label>
+        <input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" placeholder="Your password" />
+      </div>
+      <button type="submit" class="btn btn-primary w-100 btn-lg rounded-pill" id="loginBtn">
+        <i class="bi bi-box-arrow-in-right me-1"></i>Log in
+      </button>
+    </form>
+
+    <p class="text-center text-muted mt-4 mb-0">
+      New here? <a href="/register" class="fw-600">Create an account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const params = new URLSearchParams(window.location.search);
+    const nextParam = params.get('next');
+    const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/chat';
+
+    if (params.get('registered') === '1') {
+      const ok = document.getElementById('loginSuccess');
+      ok.textContent = 'Account created. You can log in now.';
+      ok.classList.remove('d-none');
+    }
+
+    const form = document.getElementById('loginForm');
+    const alertBox = document.getElementById('loginAlert');
+    const button = document.getElementById('loginBtn');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      alertBox.classList.add('d-none');
+      button.disabled = true;
+      button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Logging in…';
+      try {
+        const data = await WanderAPI.post('/auth/login', {
+          email: document.getElementById('loginEmail').value.trim(),
+          password: document.getElementById('loginPassword').value,
+        }, { auth: false });
+        WanderAPI.setTokens(data);
+        window.location.href = next;
+      } catch (error) {
+        alertBox.textContent = error.message || 'Login failed.';
+        alertBox.classList.remove('d-none');
+        button.disabled = false;
+        button.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i>Log in';
+      }
+    });
+  })();
+</script>
+{% endblock %}

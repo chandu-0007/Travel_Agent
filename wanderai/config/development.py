@@ -14,3 +14,4 @@ class DevelopmentConfig(BaseConfig):
     RATELIMIT_ENABLED: bool = False  # disable rate limiting in dev
     CACHE_TYPE: str = "SimpleCache"  # in-memory cache, no Redis needed
     CELERY_TASK_ALWAYS_EAGER: bool = True  # run tasks synchronously in dev
+    AUTO_VERIFY_EMAIL: bool = True  # no SMTP server required in local dev

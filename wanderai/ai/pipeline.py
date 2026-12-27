@@ -163,6 +163,11 @@ def _retrieve_rag_context(query: str, context: dict | None = None) -> list[str]:
     Returns empty list if RAG is not configured.
     """
     try:
+        from flask import current_app, has_app_context
+
+        if has_app_context() and not current_app.config.get("RAG_ENABLED", True):
+            return []
+
         from wanderai.ai.rag.retriever import retrieve
 
         destination = (context or {}).get("destination", "")

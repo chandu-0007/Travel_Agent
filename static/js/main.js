@@ -5,10 +5,10 @@
 
 /* ─── Dark Mode ─── */
 const DarkMode = {
-  key: 'wanderai_theme',
+  key: 'wanderai_theme_v2',
 
   init() {
-    const saved = localStorage.getItem(this.key) || 'light';
+    const saved = localStorage.getItem(this.key) || 'dark';
     this.apply(saved);
     const btn = document.getElementById('darkModeToggle');
     if (btn) btn.addEventListener('click', () => this.toggle());
@@ -73,7 +73,11 @@ const WanderToast = {
 /* ─── Markdown → HTML renderer ─── */
 function markdownToHtml(text) {
   if (!text) return '';
-  return text
+  const escaped = String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped
     // Headings
     .replace(/^#### (.+)$/gm, '<h4>$1</h4>')
     .replace(/^### (.+)$/gm,  '<h3>$1</h3>')
@@ -136,36 +140,23 @@ function initSidebarToggle() {
 
 /* ─── Scroll reveal ─── */
 function initScrollReveal() {
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.style.opacity    = '1';
-        entry.target.style.transform  = 'translateY(0)';
-        observer.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.1 });
-
+  // Never hide content behind an IntersectionObserver: observers can fail
+  // in full-page capture, print, reduced-motion and non-interactive contexts.
   document.querySelectorAll('.feature-card, .step-item, .kpi-card').forEach(el => {
-    el.style.opacity   = '0';
-    el.style.transform = 'translateY(20px)';
-    el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
-    observer.observe(el);
+    el.style.opacity   = '1';
+    el.style.transform = 'none';
   });
 }
 
 /* ─── Health check banner ─── */
 async function checkApiHealth() {
   try {
-    const res  = await fetch('/api/health');
+    const res  = await fetch('/api/v1/health');
     const data = await res.json();
-    if (!data.env_configured) {
-      WanderToast.error(
-        '⚠️ IBM watsonx.ai credentials not configured. Please check your .env file.',
-        6000
-      );
-    }
-  } catch {}
+    if (!res.ok || !data.success) throw new Error('unhealthy');
+  } catch {
+    WanderToast.error('⚠️ Backend is not reachable. Please check that the app is running.', 6000);
+  }
 }
 
 /* ─── Boot ─── */
